@@ -1,0 +1,909 @@
+==============================================================================
+ DATABASE STUDY NOTES: MySQL -> PostgreSQL -> NoSQL -> MongoDB
+ Prepared for: Manohar Jayavarapu
+ Approach: Concept -> MySQL comparison -> real-world example -> interview Q&A
+ Running example: VisionEDGE Mini (digital signage: users, players, playlists)
+==============================================================================
+
+
+------------------------------------------------------------------------------
+ TABLE OF CONTENTS
+------------------------------------------------------------------------------
+ Part 1  - Database fundamentals (Database, DBMS, RDBMS, SQL)
+ Part 2  - MySQL revision
+ Part 3  - What is NoSQL? (4 types)
+ Part 4  - MongoDB basics
+ Part 5  - PostgreSQL overview
+ Part 6  - PostgreSQL: Database vs Schema
+ Part 7  - PostgreSQL data types, IDENTITY vs SERIAL, JSON vs JSONB
+ Part 8  - PostgreSQL constraints, foreign keys, relationships
+ Part 9  - PostgreSQL JOINs
+ Part 10 - PostgreSQL indexing and EXPLAIN ANALYZE
+ Part 11 - MySQL vs PostgreSQL vs MongoDB (comparison)
+ Part 12 - Database choice for VisionEDGE Mini
+ Part 13 - Interview Q&A bank (all questions from this course)
+ Part 14 - Quick-revision cheat sheet
+ Part 15 - What is still to come
+
+
+==============================================================================
+ PART 1: DATABASE FUNDAMENTALS
+==============================================================================
+
+1.1 What is a database?
+-----------------------
+A database is an organized collection of data that can be stored, retrieved,
+updated and managed efficiently.
+
+VisionEDGE Mini needs to store: users, roles and permissions, BrightSign
+players, media files, playlists, schedules, system configuration, player logs.
+All of that lives in a database.
+
+1.2 Database vs DBMS vs RDBMS
+-----------------------------
+ Database : The actual collection of data.
+ DBMS     : Software that manages databases (MySQL, PostgreSQL, MongoDB).
+ RDBMS    : A DBMS that organizes data in related tables
+            (MySQL, PostgreSQL, Oracle Database, Microsoft SQL Server).
+
+ Is MongoDB an RDBMS?  NO. It is a document-oriented NoSQL DBMS.
+
+1.3 What is SQL?
+----------------
+SQL = Structured Query Language. It is a LANGUAGE used to talk to relational
+databases. It is not a database itself.
+
+ +-------------+-----------------------------------------------------------+
+ | Term        | Meaning                                                   |
+ +-------------+-----------------------------------------------------------+
+ | SQL         | A language                                                |
+ | MySQL       | A relational database management system (RDBMS)           |
+ | PostgreSQL  | A relational (object-relational) DBMS                     |
+ | MongoDB     | A document-oriented DBMS                                  |
+ | NoSQL       | A broad CATEGORY of non-relational database approaches    |
+ +-------------+-----------------------------------------------------------+
+
+ Interview answer - "What is the difference between SQL and MySQL?"
+   "SQL is a standardized language used to interact with relational databases,
+    whereas MySQL is a relational database management system that implements
+    SQL. SQL defines how we query and manipulate relational data, while MySQL
+    provides the database engine that stores and manages that data."
+
+
+==============================================================================
+ PART 2: MYSQL REVISION (what you already know)
+==============================================================================
+
+MySQL is a RELATIONAL database: data lives in tables (rows and columns), and
+tables are connected through keys.
+
+Example table: users
+ +----+----------+----------------------+----------+
+ | id | username | email                | role     |
+ +----+----------+----------------------+----------+
+ | 1  | admin    | admin@visionedge.com | ADMIN    |
+ | 2  | manohar  | manohar@example.com  | ENGINEER |
+ | 3  | john     | john@example.com     | VIEWER   |
+ +----+----------+----------------------+----------+
+
+Query:
+    SELECT *
+    FROM users
+    WHERE role = 'ADMIN';
+
+Relationship example:
+ users                    players
+ +----+----------+        +-----+--------------------+----------+
+ | id | username |        | id  | player_name        | owner_id |
+ +----+----------+        +-----+--------------------+----------+
+ | 1  | admin    |        | 101 | Lobby Display      | 1        |
+ | 2  | manohar  |        | 102 | Conference Display | 2        |
+ +----+----------+        +-----+--------------------+----------+
+ players.owner_id references users.id  (a foreign key relationship)
+
+JOIN to combine them:
+    SELECT u.username, p.player_name
+    FROM users u
+    JOIN players p
+        ON u.id = p.owner_id;
+
+MySQL specifics worth remembering:
+ - In MySQL, DATABASE and SCHEMA are effectively the same thing.
+ - AUTO_INCREMENT generates numeric IDs.
+ - BOOLEAN is just an alias for TINYINT(1).
+ - MySQL has no native FULL OUTER JOIN (emulated with LEFT JOIN + UNION +
+   RIGHT JOIN).
+
+
+==============================================================================
+ PART 3: WHAT IS NoSQL?
+==============================================================================
+
+3.1 Definition
+--------------
+NoSQL = "Not Only SQL". It is a CATEGORY of databases that store data using
+models other than traditional relational tables. NoSQL is NOT a single product.
+
+NoSQL databases commonly offer:
+ - Flexible data models
+ - Support for nested / semi-structured data
+ - Different approaches to horizontal scaling
+ - Models optimized for specific access patterns
+(Not every NoSQL database has all of these.)
+
+NoSQL does NOT mean SQL is obsolete, and NoSQL databases can still be queried.
+
+3.2 Why NoSQL? (example)
+------------------------
+A BrightSign player may have: ID, name, IP, firmware, location, timezone,
+network settings, resolution, storage info, hardware capabilities. Different
+player MODELS may have very different capabilities. Modeling highly variable
+structure with fixed relational columns can be awkward - that is one reason
+document databases are attractive.
+
+3.3 The four major types of NoSQL databases
+-------------------------------------------
+ +-------------+------------------+--------------------------------------+
+ | Type        | Example          | Typical use                          |
+ +-------------+------------------+--------------------------------------+
+ | Document    | MongoDB          | Product catalogs, flexible app data  |
+ | Key-value   | Redis            | Caching, sessions                    |
+ | Wide-column | Apache Cassandra | High-volume distributed workloads    |
+ | Graph       | Neo4j            | Relationship-heavy applications      |
+ +-------------+------------------+--------------------------------------+
+
+ A) Document DB  - stores documents with fields, nested objects, arrays.
+ B) Key-value DB - you give a key, you get a value.
+                   Conceptually:  session:123 -> session information
+ C) Wide-column  - data partitioned and designed around query patterns; good
+                   for high write throughput and distributed availability.
+ D) Graph DB     - nodes and relationships. Example: User A manages Player B;
+                   Player B belongs to Location C; Location C belongs to
+                   Organization D. Efficient at traversing relationships.
+
+ Interview answer - "What is NoSQL?"
+   "NoSQL refers to a category of database systems that use non-relational
+    data models, including document, key-value, wide-column, and graph models.
+    These databases are often designed for particular data access patterns,
+    flexible schemas, or distributed workloads."
+
+
+==============================================================================
+ PART 4: MONGODB BASICS
+==============================================================================
+
+4.1 What is MongoDB?
+--------------------
+A document-oriented NoSQL database that stores records as BSON documents
+inside collections. It supports flexible data structures, indexing,
+aggregation, replication, transactions and sharding.
+
+BSON = Binary JSON. A binary serialization format that supports more data
+types than plain JSON.
+
+4.2 Same player stored in MySQL and in MongoDB
+----------------------------------------------
+MySQL:
+    CREATE TABLE players (
+        id INT PRIMARY KEY,
+        name VARCHAR(100),
+        ip_address VARCHAR(45),
+        timezone VARCHAR(100)
+    );
+
+    INSERT INTO players
+    VALUES (101, 'Lobby Display', '192.168.1.50', 'Asia/Kolkata');
+
+MongoDB document:
+    {
+      "_id": 101,
+      "name": "Lobby Display",
+      "ip_address": "192.168.1.50",
+      "timezone": "Asia/Kolkata",
+      "resolution": { "width": 1920, "height": 1080 },
+      "capabilities": [ "video", "audio", "html5" ]
+    }
+
+Notice the document holds simple fields, a NESTED OBJECT (resolution) and an
+ARRAY (capabilities) all in one record.
+
+IMPORTANT: MySQL and PostgreSQL can also store JSON. The real difference is
+the primary data model, query capabilities, constraints and how relationships
+are organized - not simply "MongoDB supports JSON".
+
+4.3 Terminology mapping (very important for interviews)
+-------------------------------------------------------
+ +-----------------------+---------------------------------+
+ | MySQL / PostgreSQL    | MongoDB                         |
+ +-----------------------+---------------------------------+
+ | Database              | Database                        |
+ | Table                 | COLLECTION                      |
+ | Row                   | DOCUMENT                        |
+ | Column                | Field                           |
+ | Primary key           | _id                             |
+ | JOIN                  | $lookup or embedding            |
+ | SQL query             | MongoDB Query API               |
+ | Index                 | Index                           |
+ | Schema constraints    | Schema validation               |
+ +-----------------------+---------------------------------+
+
+ Table ~ Collection,  Row ~ Document,  Column ~ Field.
+ (Your quiz mistake: "MongoDB equivalent of a MySQL table" = COLLECTION,
+  not Document. A document is ONE record, like a row.)
+
+4.4 Quick MongoDB query comparison (bonus quick reference)
+----------------------------------------------------------
+ SQL:      SELECT * FROM players WHERE model = 'CV-HD2';
+ MongoDB:  db.players.find({ model: "CV-HD2" })
+
+ SQL:      INSERT INTO players (name, model) VALUES ('Lobby', 'CV-HD2');
+ MongoDB:  db.players.insertOne({ name: "Lobby", model: "CV-HD2" })
+
+4.5 MongoDB interview points
+----------------------------
+ - Can MongoDB do JOINs?
+   "Yes. MongoDB supports join-like operations using the $lookup aggregation
+    stage. However, it also encourages embedding related data when that
+    matches the application's access patterns."
+ - Does MongoDB support ACID transactions?
+   "Yes. MongoDB provides atomic operations on individual documents and
+    supports multi-document ACID transactions, including in replica sets and
+    sharded deployments."
+ - Built-in sharding capabilities are a MongoDB strength (MySQL/PostgreSQL
+   need suitable architecture or tooling for sharding).
+
+
+==============================================================================
+ PART 5: POSTGRESQL OVERVIEW
+==============================================================================
+
+PostgreSQL is NOT NoSQL. It is a powerful open-source OBJECT-RELATIONAL
+database management system.
+
+Like MySQL it: uses SQL; has tables; supports relationships, primary and
+foreign keys, transactions, indexes and JOINs.
+
+What makes it especially rich:
+ 1. Advanced SQL features
+ 2. Powerful JSONB support
+ 3. Extensive indexing options
+ 4. Window functions
+ 5. Common Table Expressions (CTEs)
+ 6. Extensibility and custom data types
+ 7. Strong transactional capabilities
+ 8. Analytical and geospatial functionality through extensions
+(MySQL also supports many advanced SQL features, so compare specific
+capabilities instead of assuming one does everything and the other doesn't.)
+
+JSONB example:
+    CREATE TABLE players (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        configuration JSONB
+    );
+
+    INSERT INTO players
+    VALUES (101, 'Lobby Display',
+            '{"timezone": "Asia/Kolkata", "resolution": "1920x1080",
+              "volume": 80}');
+
+    SELECT name, configuration->>'timezone' AS timezone
+    FROM players;
+
+ Result:  Lobby Display | Asia/Kolkata
+
+PostgreSQL = relational model + powerful support for JSON documents.
+
+Interview answer - "Is PostgreSQL SQL or NoSQL?"
+   "PostgreSQL is an object-relational database management system that
+    supports SQL. It also supports JSON and JSONB, allowing developers to work
+    with semi-structured data."
+
+
+==============================================================================
+ PART 6: POSTGRESQL - DATABASE vs SCHEMA
+==============================================================================
+
+PostgreSQL hierarchy:
+    Server -> Database -> Schema -> Table -> Rows and columns
+
+In MySQL, DATABASE and SCHEMA are interchangeable. In PostgreSQL, one
+database can contain MULTIPLE schemas. Schemas are logical NAMESPACES that
+organize objects (tables, views, functions, sequences).
+
+Example:
+    CREATE SCHEMA authentication;
+    CREATE SCHEMA players;
+    CREATE SCHEMA scheduling;
+
+    CREATE TABLE authentication.users (
+        id INTEGER PRIMARY KEY,
+        username VARCHAR(100)
+    );
+
+    CREATE TABLE players.devices (
+        id INTEGER PRIMARY KEY,
+        player_name VARCHAR(100)
+    );
+
+ Naming: schema.table  ->  authentication.users
+
+The default schema is "public". If you create a table without a schema name,
+it is commonly created in public, depending on the configured search_path.
+
+Your answers (all correct): Yes (a database can hold multiple schemas);
+default schema = public; a database contains schemas and schemas contain
+tables.
+
+
+==============================================================================
+ PART 7: POSTGRESQL DATA TYPES, IDENTITY vs SERIAL, JSON vs JSONB
+==============================================================================
+
+7.1 MySQL vs PostgreSQL data types
+----------------------------------
+ +----------------------------+-----------------------+---------------------+
+ | Purpose                    | MySQL                 | PostgreSQL          |
+ +----------------------------+-----------------------+---------------------+
+ | Integer                    | INT                   | INTEGER or INT      |
+ | Large integer              | BIGINT                | BIGINT              |
+ | Variable-length string     | VARCHAR(100)          | VARCHAR(100)        |
+ | Text                       | TEXT                  | TEXT                |
+ | Boolean                    | BOOLEAN (TINYINT(1))  | BOOLEAN (native)    |
+ | Date                       | DATE                  | DATE                |
+ | Date and time              | DATETIME              | TIMESTAMP           |
+ | Timezone-aware time        | TIMESTAMP             | TIMESTAMPTZ         |
+ | JSON                       | JSON                  | JSON or JSONB       |
+ | UUID                       | CHAR(36)/BINARY(16)   | UUID                |
+ | Auto-generated integer     | AUTO_INCREMENT        | IDENTITY or SERIAL  |
+ | IP address                 | VARCHAR(45)           | INET                |
+ +----------------------------+-----------------------+---------------------+
+
+ BOOLEAN difference:
+  - MySQL BOOLEAN is an alias for TINYINT(1), so values other than 0 and 1
+    can be stored.
+  - PostgreSQL has a genuine BOOLEAN storing TRUE, FALSE or NULL.
+
+ TIMESTAMPTZ: represents an instant in time, displayed according to the
+ session time zone. It does NOT preserve the original time zone name.
+
+7.2 AUTO_INCREMENT vs SERIAL vs IDENTITY
+----------------------------------------
+MySQL:
+    CREATE TABLE users (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(100) NOT NULL
+    );
+
+PostgreSQL SERIAL (older shorthand: integer column + sequence + default):
+    CREATE TABLE users (
+        id SERIAL PRIMARY KEY,
+        username VARCHAR(100) NOT NULL
+    );
+
+PostgreSQL IDENTITY (modern, SQL-standard - preferred for new tables):
+    CREATE TABLE users (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        username VARCHAR(100) NOT NULL
+    );
+
+ - GENERATED ALWAYS     : PostgreSQL normally generates the value; explicit
+                          values need special override syntax.
+ - GENERATED BY DEFAULT : PostgreSQL generates the value unless you supply
+                          one.
+
+ Interview answer - SERIAL vs IDENTITY:
+   "Both support automatically generated numeric identifiers. SERIAL is
+    PostgreSQL-specific shorthand using a sequence, whereas IDENTITY is a
+    SQL-standard column feature with more explicit control over generated
+    values."
+
+7.3 JSON vs JSONB
+-----------------
+ +----------------------------------+------------------------------------+
+ | JSON                             | JSONB                              |
+ +----------------------------------+------------------------------------+
+ | Stores original JSON text        | Stores decomposed binary form      |
+ | Preserves whitespace, key order  | Does not preserve them             |
+ | Keeps duplicate keys in the text | Keeps the last value for duplicates|
+ | Reparsed for operations          | Usually faster to process / query  |
+ | Limited indexing                 | Supports powerful GIN indexing     |
+ +----------------------------------+------------------------------------+
+ For most application configuration data, JSONB is the preferred option.
+
+7.4 Practical design: players with different capabilities
+---------------------------------------------------------
+Player A: {"model":"CV-HD2","resolution":"1920x1080","audio":true}
+Player B: {"model":"Player-B","resolution":"3840x2160","audio":true,
+           "hdr":true}
+Different fields per model -> store them in a JSONB column.
+
+    CREATE TABLE players (
+        player_id    INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        player_name  VARCHAR(100) NOT NULL,
+        ip_address   INET,
+        model        VARCHAR(100) NOT NULL,
+        capabilities JSONB
+    );
+
+    INSERT INTO players (player_name, ip_address, model, capabilities)
+    VALUES ('Lobby Display', '192.168.1.50', 'CV-HD2',
+            '{"resolution": "1920x1080", "audio": true, "html5": true}');
+
+    -- players that support audio
+    SELECT * FROM players
+    WHERE capabilities->>'audio' = 'true';
+
+ INET is a specialized type for IPv4/IPv6 addresses (VARCHAR also works, but
+ choosing the correct data type is part of good design).
+
+
+==============================================================================
+ PART 8: POSTGRESQL CONSTRAINTS, FOREIGN KEYS, RELATIONSHIPS
+==============================================================================
+
+8.1 Constraints (rules the database enforces)
+---------------------------------------------
+ PRIMARY KEY : uniquely identifies each row
+ FOREIGN KEY : enforces relationships between tables
+ UNIQUE      : prevents duplicate values
+ NOT NULL    : prevents NULL values
+ CHECK       : validates values against a condition
+ DEFAULT     : supplies a value when none is provided
+
+Example:
+    CREATE TABLE users (
+        id       INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        username VARCHAR(100) NOT NULL UNIQUE,
+        email    VARCHAR(255) NOT NULL UNIQUE,
+        age      INTEGER CHECK (age >= 18),
+        active   BOOLEAN DEFAULT TRUE
+    );
+
+ Note: CHECK (age >= 18) does NOT prevent NULL. Add NOT NULL if age is
+ mandatory.
+
+8.2 PRIMARY KEY vs UNIQUE
+-------------------------
+ +----------------------------------+------------------------------------+
+ | PRIMARY KEY                      | UNIQUE                             |
+ +----------------------------------+------------------------------------+
+ | Uniquely identifies each row     | Enforces uniqueness                |
+ | Cannot contain NULL              | Allows NULL by default             |
+ | Only ONE per table               | Multiple allowed per table         |
+ | Can be multi-column              | Can be multi-column                |
+ | Can be referenced by FKs         | Can also be referenced by FKs      |
+ +----------------------------------+------------------------------------+
+ Interview answer:
+   "A primary key uniquely identifies each record in a table and cannot
+    contain NULL values. A UNIQUE constraint prevents duplicate values but
+    generally allows NULL values in PostgreSQL. A table can have only one
+    primary key constraint but multiple UNIQUE constraints. Both can support
+    foreign key references."
+
+8.3 Foreign key
+---------------
+    CREATE TABLE users (
+        id       INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        username VARCHAR(100) NOT NULL
+    );
+
+    CREATE TABLE players (
+        id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        player_name VARCHAR(100) NOT NULL,
+        owner_id    INTEGER,
+        CONSTRAINT fk_player_owner
+            FOREIGN KEY (owner_id) REFERENCES users(id)
+    );
+
+ Inserting owner_id = 999 when user 999 does not exist:
+   -> PostgreSQL REJECTS the INSERT/UPDATE with a foreign key constraint
+      violation (referential integrity).
+
+8.4 ON DELETE behaviours
+------------------------
+ ON DELETE CASCADE  : deleting the parent deletes referencing child rows.
+                      (Dangerous for something like players.)
+ ON DELETE SET NULL : child rows stay, their FK column becomes NULL.
+                      (Column must allow NULL; app must handle unassigned.)
+ ON DELETE RESTRICT : deletion of the parent is blocked while children exist.
+
+ Before deleting user 1:  player 101 -> owner 1, player 102 -> owner 1
+ After  (SET NULL)     :  player 101 -> NULL,    player 102 -> NULL
+
+ Scenario answer: "If a user is deleted, players must remain" -> ON DELETE
+ SET NULL (or RESTRICT if you want to block deleting users that still own
+ players).
+
+8.5 Relationship types
+----------------------
+ One-to-One   : one user has one profile.
+ One-to-Many  : one user manages many players.
+ Many-to-Many : playlists <-> media (needs a JUNCTION table):
+
+    CREATE TABLE playlist_media (
+        playlist_id INTEGER REFERENCES playlists(id),
+        media_id    INTEGER REFERENCES media(id),
+        PRIMARY KEY (playlist_id, media_id)
+    );
+
+ A PostgreSQL table CAN have multiple foreign keys.
+
+
+==============================================================================
+ PART 9: POSTGRESQL JOINS
+==============================================================================
+
+Sample data used below:
+
+ users                         players
+ +----+---------+              +-----+--------------------+----------+
+ | id | username|              | id  | player_name        | owner_id |
+ +----+---------+              +-----+--------------------+----------+
+ | 1  | Manohar |              | 101 | Lobby Display      | 1        |
+ | 2  | John    |              | 102 | Conference Display | 1        |
+ | 3  | David   |              | 103 | Reception Display  | 2        |
+ +----+---------+              | 104 | Outdoor Display    | NULL     |
+                               +-----+--------------------+----------+
+
+9.1 INNER JOIN - only matching rows from both tables
+    SELECT u.username, p.player_name
+    FROM users u
+    INNER JOIN players p ON u.id = p.owner_id;
+
+    Manohar | Lobby Display
+    Manohar | Conference Display
+    John    | Reception Display
+    (David and Outdoor Display are missing)
+
+9.2 LEFT JOIN - all rows from the left table + matches from the right
+    SELECT u.username, p.player_name
+    FROM users u
+    LEFT JOIN players p ON u.id = p.owner_id;
+
+    ... same three rows plus:  David | NULL
+
+9.3 RIGHT JOIN - all rows from the right table + matches from the left
+    SELECT u.username, p.player_name
+    FROM users u
+    RIGHT JOIN players p ON u.id = p.owner_id;
+
+    ... same three rows plus:  NULL | Outdoor Display
+
+9.4 FULL OUTER JOIN - everything from both sides
+    SELECT u.username, p.player_name
+    FROM users u
+    FULL OUTER JOIN players p ON u.id = p.owner_id;
+
+    ... three matches + (David | NULL) + (NULL | Outdoor Display)
+
+    PostgreSQL supports FULL OUTER JOIN directly. MySQL does NOT (use
+    LEFT JOIN UNION RIGHT JOIN).
+
+9.5 Practical challenge - all players, including unassigned ones
+    Your attempt:
+        SELECT u.Username, p.Playername
+        FROM Players p
+        LEFT JOIN Users u
+        WHERE p.Playerid = u.Userid;
+    Problems:
+      1) A JOIN needs an ON clause (not WHERE).
+      2) Wrong columns: the relationship is p.owner_id = u.id (player ID
+         identifies the player; owner_id points to the user).
+
+    Correct:
+        SELECT u.username, p.player_name
+        FROM players p
+        LEFT JOIN users u
+            ON p.owner_id = u.id;
+
+9.6 ON vs WHERE in outer joins (interview favourite)
+        SELECT *
+        FROM players p
+        LEFT JOIN users u ON p.owner_id = u.id
+        WHERE u.id IS NOT NULL;
+    The WHERE removes unmatched players, so the LEFT JOIN behaves like an
+    INNER JOIN. ON defines the join condition; WHERE filters the result.
+    Their placement can change the result of an outer join.
+
+
+==============================================================================
+ PART 10: POSTGRESQL INDEXING AND EXPLAIN ANALYZE
+==============================================================================
+
+10.1 What is an index?
+----------------------
+A data structure that helps the database find rows faster, like the index of
+a textbook. Without a suitable index PostgreSQL may do a SEQUENTIAL SCAN
+(read every row). With one, it may locate matching rows much faster.
+
+    CREATE INDEX idx_players_name ON players(player_name);
+
+Creating an index does NOT guarantee it will be used - the query planner
+decides. For small tables, or queries returning many rows, a sequential scan
+can be faster.
+
+10.2 Index types
+----------------
+ +---------+----------------------------------------------------------+
+ | Type    | Common use                                               |
+ +---------+----------------------------------------------------------+
+ | B-tree  | DEFAULT. Equality, ranges, sorting                       |
+ | Hash    | Equality comparisons                                     |
+ | GIN     | JSONB, arrays, full-text search                          |
+ | GiST    | Geometric and specialized searches                       |
+ | BRIN    | Very large tables where values follow physical order     |
+ | SP-GiST | Partitioned search structures for suitable data types    |
+ +---------+----------------------------------------------------------+
+ Focus first on B-tree, GIN and BRIN.
+
+ B-tree:
+    CREATE INDEX idx_players_model ON players(model);
+    SELECT * FROM players WHERE model = 'CV-HD2';
+
+ GIN (JSONB):
+    CREATE INDEX idx_players_capabilities
+    ON players USING GIN(capabilities);
+
+    SELECT * FROM players
+    WHERE capabilities @> '{"audio": true}'::jsonb;
+    -- @> means "contains"
+
+ BRIN (Block Range Index) for telemetry inserted roughly in time order:
+    CREATE INDEX idx_telemetry_time
+    ON player_telemetry USING BRIN(created_at);
+
+10.3 EXPLAIN vs EXPLAIN ANALYZE
+-------------------------------
+    EXPLAIN SELECT * FROM players WHERE model = 'CV-HD2';
+      -> shows the PLANNED execution strategy (does not run the query).
+
+    EXPLAIN ANALYZE SELECT * FROM players WHERE model = 'CV-HD2';
+      -> actually EXECUTES the query and reports real statistics: whether an
+         index was used, rows processed, actual time, estimated vs actual
+         rows, which steps took time.
+      CAUTION: it really runs INSERT/UPDATE/DELETE statements.
+
+10.4 Why not index every column?
+--------------------------------
+ - Indexes use disk space.
+ - They slow down writes (INSERT/UPDATE/DELETE must update them).
+ - They need maintenance.
+ - Unnecessary indexes can reduce overall performance.
+ Choose indexes based on real query patterns.
+
+10.5 Lesson 6 practice questions (model answers)
+------------------------------------------------
+ Q1. Primary purpose of an index?            -> B. Improve query performance.
+ Q2. PostgreSQL's default index type?        -> C. B-tree.
+ Q3. Index type for JSONB fields?            -> GIN.
+ Q4. EXPLAIN vs EXPLAIN ANALYZE?
+     EXPLAIN shows the planned strategy without running the query;
+     EXPLAIN ANALYZE executes it and shows actual timings and row counts.
+ Q5. Scenario - 2 million players, slow search by player_name. What to do?
+     1) Run EXPLAIN ANALYZE on the query to confirm a sequential scan.
+     2) Create a B-tree index:
+            CREATE INDEX idx_players_name ON players(player_name);
+     3) Re-run EXPLAIN ANALYZE and confirm the index is used and time drops.
+     4) If searches are case-insensitive or use LIKE patterns, consider an
+        expression index or a suitable operator class / trigram index.
+     5) Check that table statistics are current (ANALYZE) and avoid
+        unnecessary extra indexes that slow down writes.
+ (These were posed to you but not yet answered - try writing your own
+  version before reading the model answers.)
+
+
+==============================================================================
+ PART 11: MYSQL vs POSTGRESQL vs MONGODB
+==============================================================================
+
+ +--------------------+--------------------+--------------------+---------------------+
+ | Feature            | MySQL              | PostgreSQL         | MongoDB             |
+ +--------------------+--------------------+--------------------+---------------------+
+ | Database model     | Relational         | Object-relational  | Document            |
+ | Query language     | SQL                | SQL                | MongoDB Query API   |
+ | Main structure     | Tables             | Tables             | BSON documents      |
+ | Schema             | Defined relational | Defined relational | Flexible, optional  |
+ |                    |                    |                    | validation          |
+ | Relationships      | FKs, JOINs         | FKs, JOINs         | References,         |
+ |                    |                    |                    | embedding, $lookup  |
+ | Transactions       | Yes (transactional | Yes                | Yes                 |
+ |                    | engines)           |                    |                     |
+ | JSON support       | Yes                | Yes (JSON, JSONB)  | Native document     |
+ |                    |                    |                    | model               |
+ | Indexes            | Yes                | Yes (many types)   | Yes                 |
+ | Replication        | Yes                | Yes                | Yes                 |
+ | Sharding           | Needs architecture/| Needs architecture/| Built-in            |
+ |                    | tooling            | tooling            |                     |
+ | FULL OUTER JOIN    | Not native         | Yes                | n/a                 |
+ +--------------------+--------------------+--------------------+---------------------+
+
+ Interview answer - "Which database is better?"
+   "There is no universally best database. MySQL is a mature relational
+    database suitable for many transactional applications. PostgreSQL offers
+    rich SQL capabilities, extensibility, and advanced data types. MongoDB is
+    a document database that is useful when data naturally fits flexible or
+    nested documents. The right choice depends on data relationships,
+    consistency requirements, query patterns, scaling needs, and operational
+    constraints."
+
+ Avoid: "MongoDB is always faster" or "PostgreSQL is always better than
+ MySQL" - they are not technically reliable statements.
+
+
+==============================================================================
+ PART 12: DATABASE CHOICE FOR VISIONEDGE MINI
+==============================================================================
+
+ +---------------------+-----------------------------+------------------------+
+ | Application data    | Potential choice            | Reason                 |
+ +---------------------+-----------------------------+------------------------+
+ | Users               | PostgreSQL                  | Relational constraints |
+ | Roles/permissions   | PostgreSQL                  | Many-to-many relations |
+ | Player configuration| PostgreSQL JSONB or MongoDB | Structured + flexible  |
+ | Playlists           | PostgreSQL                  | Relationships, txns    |
+ | Scheduling          | PostgreSQL                  | Transactional          |
+ |                     |                             | consistency            |
+ | Player telemetry    | MongoDB or PostgreSQL       | Depends on volume and  |
+ |                     |                             | query patterns         |
+ | Session cache       | Redis                       | Fast key-based access  |
+ +---------------------+-----------------------------+------------------------+
+ This is an architectural illustration, not a recommendation to add many
+ databases. For VisionEDGE Mini, a single relational database is likely the
+ simplest and most maintainable start. Adding MongoDB adds infrastructure,
+ backup, security and consistency overhead.
+
+ Scenario: 10,000 users, 50,000 players, varying hardware capabilities, roles
+ and permissions, scheduling and playlist relationships.
+
+ Interview-ready answer:
+   "I would choose PostgreSQL because the application contains strongly
+    related entities such as users, roles, permissions, players, playlists,
+    and schedules, which benefit from relational modeling and transactional
+    consistency. Additionally, different digital signage players may have
+    different hardware capabilities and configuration structures. PostgreSQL
+    provides JSONB, allowing us to store and query flexible player-specific
+    attributes without creating separate tables for every variation.
+    PostgreSQL also supports indexing, foreign keys, and ACID transactions,
+    making it suitable for maintaining data integrity and handling complex
+    queries. Therefore, PostgreSQL would be a strong choice, although I would
+    validate its performance against the expected workload before finalizing
+    the architecture."
+
+
+==============================================================================
+ PART 13: INTERVIEW Q&A BANK (all questions asked in this course)
+==============================================================================
+
+ Q: Is MongoDB an RDBMS?
+ A: No. It is a document-oriented NoSQL DBMS.
+
+ Q: Difference between SQL and MySQL?
+ A: SQL is a language; MySQL is an RDBMS that implements it.
+
+ Q: What is NoSQL?
+ A: A category of non-relational databases (document, key-value, wide-column,
+    graph).
+
+ Q: Is PostgreSQL SQL or NoSQL?
+ A: Relational (object-relational) with SQL; also supports JSON/JSONB.
+
+ Q: What is MongoDB?
+ A: A document-oriented NoSQL database storing BSON documents in collections.
+
+ Q: MongoDB equivalent of a MySQL table?
+ A: Collection. (Row = Document, Column = Field.)
+
+ Q: Can MongoDB perform JOINs?
+ A: Yes, via $lookup; embedding is often preferred.
+
+ Q: Does MongoDB support ACID transactions?
+ A: Yes - single-document atomicity and multi-document transactions.
+
+ Q: Can PostgreSQL store JSON?
+ A: Yes - JSON and JSONB (JSONB preferred, supports GIN indexing).
+
+ Q: Can one PostgreSQL database contain multiple schemas?
+ A: Yes. Default schema is "public".
+
+ Q: Database vs schema in PostgreSQL?
+ A: A database contains schemas; a schema is a logical namespace containing
+    tables, views, functions and other objects.
+
+ Q: Which feature should generate primary-key IDs in new PostgreSQL tables?
+ A: IDENTITY (GENERATED ... AS IDENTITY).
+
+ Q: SERIAL vs IDENTITY?
+ A: SERIAL = PostgreSQL-specific sequence shorthand; IDENTITY = SQL standard
+    with more explicit control.
+
+ Q: Main advantage of JSONB over JSON?
+ A: Efficient processing and powerful indexing (GIN).
+
+ Q: MySQL BOOLEAN vs PostgreSQL BOOLEAN?
+ A: MySQL: alias for TINYINT(1). PostgreSQL: native boolean type
+    (TRUE/FALSE/NULL).
+
+ Q: PRIMARY KEY vs UNIQUE?
+ A: See section 8.2.
+
+ Q: What happens when inserting a non-existent foreign key value?
+ A: PostgreSQL rejects the operation with a foreign key violation.
+
+ Q: Which option deletes child records automatically?
+ A: ON DELETE CASCADE.
+
+ Q: Users deleted but players must remain - which behaviour?
+ A: ON DELETE SET NULL (owner_id must be nullable).
+
+ Q: Can a table have multiple foreign keys?
+ A: Yes.
+
+ Q: Which JOIN returns only matching rows?
+ A: INNER JOIN.
+
+ Q: All users, even without players?
+ A: users LEFT JOIN players.
+
+ Q: All players, even unassigned (players on the left)?
+ A: LEFT JOIN.
+
+ Q: Does MySQL directly support FULL OUTER JOIN?
+ A: No.
+
+ Q: ON vs WHERE in an outer join?
+ A: ON defines the join condition; WHERE filters results afterwards and can
+    turn an outer join into an inner join in effect.
+
+ Q: Default PostgreSQL index type?
+ A: B-tree.
+
+ Q: Index type for JSONB?
+ A: GIN.
+
+ Q: EXPLAIN vs EXPLAIN ANALYZE?
+ A: EXPLAIN = plan only; EXPLAIN ANALYZE = executes and shows real stats.
+
+ Q: Why not index every column?
+ A: Extra storage, slower writes, maintenance overhead.
+
+ Q: What are the four NoSQL types and examples?
+ A: Document (MongoDB), Key-value (Redis), Wide-column (Cassandra),
+    Graph (Neo4j).
+
+
+==============================================================================
+ PART 14: QUICK-REVISION CHEAT SHEET
+==============================================================================
+
+ - SQL is a language; MySQL / PostgreSQL / MongoDB are database systems.
+ - NoSQL = category (document, key-value, wide-column, graph).
+ - PostgreSQL is relational (object-relational), NOT NoSQL, but handles JSONB.
+ - Table = Collection, Row = Document, Column = Field.
+ - PostgreSQL: Server > Database > Schema > Table. Default schema = public.
+ - Prefer IDENTITY over SERIAL for new tables.
+ - Prefer JSONB over JSON; index JSONB with GIN.
+ - Use INET for IP addresses; TIMESTAMPTZ for instants in time.
+ - PRIMARY KEY: one per table, no NULL. UNIQUE: many, NULL allowed.
+ - FK actions: CASCADE (delete children), SET NULL, RESTRICT (block).
+ - JOIN needs ON; ON vs WHERE matters for outer joins.
+ - Default index = B-tree. GIN for JSONB. BRIN for huge ordered tables.
+ - EXPLAIN ANALYZE executes the statement - be careful with writes.
+ - Indexes speed reads but cost space and write speed.
+ - "No universally best database" - decide by relationships, consistency,
+   query patterns, scaling and operations.
+
+
+==============================================================================
+ PART 15: WHAT IS STILL TO COME
+==============================================================================
+
+ - PostgreSQL transactions, ACID properties, MVCC, isolation levels
+ - CTEs and window functions
+ - NoSQL deep dive: CAP theorem, consistency models
+ - MongoDB CRUD, aggregation, indexing, replication, sharding
+ - Spring Boot integration (JPA/Hibernate, Spring Data MongoDB)
+ - Query optimization, system design and data modeling
+ - Mock interviews
+
+ --- End of notes ---
