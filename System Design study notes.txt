@@ -1,0 +1,615 @@
+==============================================================================
+SYSTEM DESIGN STUDY NOTES
+Interview Preparation | Prepared for: Manohar Jayavarapu
+==============================================================================
+
+Teaching method: Concept -> Simple explanation -> Real-world example ->
+Technical implementation -> Interview questions -> Practice
+
+Examples used: WhatsApp, YouTube, Netflix, Amazon, Instagram, Uber,
+banking applications, VisionEDGE Mini.
+
+
+==============================================================================
+ROADMAP (12 MODULES)
+==============================================================================
+
+ 1. System Design Fundamentals                      (Interview importance: 5/5)
+ 2. Client-Server Architecture, HTTP, DNS           (5/5)
+ 3. Scalability and Load Balancing                  (5/5)
+ 4. Databases and Data Modeling                     (5/5)
+ 5. Caching and Redis                               (5/5)
+ 6. Message Queues and Event-Driven Architecture    (5/5)
+ 7. Microservices vs Monoliths                      (5/5)
+ 8. Distributed Systems and CAP Theorem             (5/5)
+ 9. API Design, Security, Authentication            (5/5)
+10. Reliability, Monitoring, Deployment             (5/5)
+11. Advanced System Design Patterns                 (4/5)
+12. Real Interview System Design Problems          (5/5)
+
+Additional topics to be covered: SQL vs NoSQL selection, vertical vs
+horizontal scaling, replication and sharding, CDN and object storage, rate
+limiting, API gateways, WebSockets, Kafka vs RabbitMQ, Docker and Kubernetes,
+consistent hashing, idempotency, circuit breakers, distributed transactions,
+eventual consistency, high availability, disaster recovery, observability,
+capacity estimation, trade-offs.
+
+
+==============================================================================
+LESSON 1: WHAT IS SYSTEM DESIGN?
+==============================================================================
+
+------------------------------------------------------------------------------
+1. Understanding System Design
+------------------------------------------------------------------------------
+
+Imagine a simple app where users log in and upload videos.
+Initially: one frontend, one Spring Boot backend, one MySQL database, one
+server. Everything works.
+
+   Day 1   : 10 users
+   Day 30  : 1,000 users
+   Day 100 : 100,000 users
+   Day 365 : 10 million users
+
+Questions that suddenly arise:
+ - Can one server handle all the requests?
+ - What happens if the server crashes?
+ - What happens if the database becomes slow?
+ - How do we store millions of videos?
+ - How do we prevent unauthorized access?
+ - How do we keep the app available continuously?
+ - How do we reduce response time?
+ - How do we handle traffic spikes?
+
+Answering these questions is System Design.
+
+DEFINITION:
+System Design is the process of planning the architecture, components, data
+flow, infrastructure, and interactions of a software system to meet its
+functional and non-functional requirements.
+
+It means deciding:
+ 1. What components an application needs.
+ 2. How those components communicate.
+ 3. Where data is stored.
+ 4. How requests are processed.
+ 5. How the system handles increasing traffic.
+ 6. How the system recovers from failures.
+ 7. How the system remains secure and maintainable.
+
+INTERVIEW-READY ANSWER:
+"System Design is the process of defining a software system's architecture,
+components, interfaces, and data flow to satisfy business requirements while
+considering scalability, reliability, performance, security, and
+maintainability."
+
+
+------------------------------------------------------------------------------
+2. Functional and Non-Functional Requirements
+------------------------------------------------------------------------------
+
+Interviewer: "Design a YouTube-like application."
+Before discussing databases or microservices, identify the requirements.
+
+A. FUNCTIONAL REQUIREMENTS = WHAT the system should do.
+
+ YouTube:
+  1. Users can register and log in.
+  2. Users can upload videos.
+  3. Users can watch videos.
+  4. Users can search for videos.
+  5. Users can like and comment.
+  6. Users can subscribe to channels.
+
+ VisionEDGE Mini:
+  - Register a BrightSign player.
+  - Upload media.
+  - Create playlists.
+  - Schedule playback.
+  - Assign content to players.
+  - Manage users and roles.
+  - Monitor player status.
+
+B. NON-FUNCTIONAL REQUIREMENTS = HOW WELL the system should work.
+
+ Requirement       | Meaning                          | Example
+ ------------------+----------------------------------+--------------------------
+ Scalability       | Handle increasing workloads      | Support 100,000 users
+ Availability      | Remain accessible                | 99.9% uptime
+ Reliability       | Operate correctly over time      | Avoid losing accepted uploads
+ Performance       | Respond efficiently              | API response under 200 ms
+ Security          | Protect systems and data         | Authentication/authorization
+ Maintainability   | Support safe changes             | Modular services
+ Durability        | Preserve committed data          | Survive server restarts
+ Observability     | Understand system behavior       | Logs, metrics, traces
+
+(Figures are illustrative design targets, not guarantees.)
+
+IMPORTANT DISTINCTION: Scalability and performance are not the same.
+ - Performance asks: "How quickly does the system respond under a given
+   workload?"
+ - Scalability asks: "Can the system continue meeting its performance targets
+   as the workload increases?"
+A system might be fast for 100 users but slow for 100,000 users.
+
+EASY WAY TO REMEMBER:
+ Functional     = WHAT the system does.
+ Non-functional = HOW WELL the system does it.
+
+Real-world example: WhatsApp
+ Functional     : send messages, receive messages, create groups, share
+                  images, make calls.
+ Non-functional : low-latency delivery, support millions of users, high
+                  availability, message encryption.
+
+Interview trick: "The system should support 100,000 concurrent users."
+ -> Non-functional (it describes capacity, not a feature).
+
+
+------------------------------------------------------------------------------
+3. High-Level Design (HLD)
+------------------------------------------------------------------------------
+
+HLD describes the overall architecture.
+
+VisionEDGE Mini at a high level:
+
+ Component             | Responsibility
+ ----------------------+------------------------------------------
+ Web UI                | User interaction
+ Spring Boot backend   | Business logic
+ PostgreSQL            | Persistent application data
+ Media storage         | Video and image files
+ Player communication  | Device registration and commands
+ Scheduler             | Scheduled playback operations
+ Authentication        | Login and permissions
+
+HLD questions:
+ - Monolith or microservices?
+ - Which database should we choose?
+ - Do we need a load balancer?
+ - How do components communicate?
+ - How do we handle failures?
+
+Real-world example (Amazon-like e-commerce, conceptual only): user service,
+product catalog, shopping cart, order processing, payment processing,
+inventory management, notification system. Defining how these interact is HLD.
+
+
+------------------------------------------------------------------------------
+4. Low-Level Design (LLD)
+------------------------------------------------------------------------------
+
+LLD focuses on the internal implementation of individual components.
+
+Player Management component example:
+
+ Java classes : PlayerController, PlayerService, PlayerRepository, Player,
+                PlayerRegistrationRequest
+ DB tables    : players, player_configurations, player_status_history
+ REST endpoints:
+     POST   /api/players
+     GET    /api/players
+     GET    /api/players/{id}
+     PUT    /api/players/{id}
+     DELETE /api/players/{id}
+
+LLD explores: classes and interfaces, methods, object relationships, design
+patterns, validation, error handling, data structures, concurrency.
+
+HLD vs LLD:
+
+ HLD                              | LLD
+ ---------------------------------+---------------------------------
+ Overall architecture             | Internal implementation
+ Components and services          | Classes and methods
+ Database selection               | Database schema
+ Communication protocols          | Method calls and API contracts
+ Scalability strategy             | Algorithms and implementation
+ Broad technical decisions        | Detailed technical decisions
+
+INTERVIEW ANSWER:
+"HLD describes the overall architecture of a system, including its major
+components, databases, and communication patterns. LLD describes the detailed
+implementation of those components, including classes, interfaces, methods,
+database schemas, and design patterns."
+
+
+------------------------------------------------------------------------------
+5. Client-Server Architecture
+------------------------------------------------------------------------------
+
+You open VisionEDGE Mini at http://10.103.89.148. What happens?
+
+ Step 1: The browser (client) sends an HTTP request to the server.
+ Step 2: The web server (e.g., Nginx) receives it and serves the frontend.
+ Step 3: The frontend calls the backend, e.g., GET /api/players
+ Step 4: The Spring Boot backend:
+           1. Receives the request.
+           2. Validates authentication.
+           3. Checks authorization.
+           4. Executes business logic.
+           5. Retrieves data from the database.
+           6. Returns a response.
+ Step 5: The browser displays the response.
+
+ Example JSON response:
+ {
+   "players": [
+     { "id": 101, "name": "Lobby Display", "status": "ONLINE" }
+   ]
+ }
+
+KEY CONCEPT: The client requests resources or services. The server processes
+requests and returns responses. This is client-server architecture.
+
+
+------------------------------------------------------------------------------
+6. Latency and Throughput
+------------------------------------------------------------------------------
+
+A. LATENCY = time required to complete an operation.
+   Click "View Players" -> API responds in 150 ms -> latency ~ 150 ms.
+   Lower latency generally means faster responses.
+
+   Latency can include: network delay, server processing, database
+   execution, queue waiting, serialization and data transfer.
+
+   Simplified sequential example:
+     Network transfer     20 ms
+     Authentication       10 ms
+     Business logic       30 ms
+     Database query       70 ms
+     Response transfer    20 ms
+     TOTAL               150 ms
+   (In real systems operations may overlap and measurements vary.)
+
+B. THROUGHPUT = how much work a system completes within a period.
+   For APIs, usually requests per second (RPS): 100 RPS, 500 RPS, 1,000 RPS.
+
+INTERVIEW ANSWER:
+"Latency measures how long an individual request takes, while throughput
+measures how many requests a system processes per unit of time."
+
+Higher throughput does not automatically mean lower latency. If a server
+becomes overloaded, requests wait in queues and latency increases.
+
+PERCENTILES (P50 / P95 / P99):
+ Sort 100 API requests by response time.
+  - P50: ~50% of requests complete within this latency.
+  - P95: ~95% of requests complete within this latency.
+  - P99: ~99% of requests complete within this latency.
+
+ Why P99 matters: if 99 requests take 100 ms and one takes 10 seconds, the
+ average hides the slow experience. P99 reveals "tail latency", which is
+ important in large distributed systems.
+
+
+------------------------------------------------------------------------------
+7. Scalability
+------------------------------------------------------------------------------
+
+Scalability = the system can accommodate increased workloads while
+maintaining acceptable service levels.
+
+A. VERTICAL SCALING (bigger machine)
+   Example: 2 cores / 4 GB RAM  ->  8 cores / 32 GB RAM.
+   Advantages   : simple, often needs fewer architectural changes, useful for
+                  databases and existing applications.
+   Disadvantages: hardware limits, can be expensive, does not remove single
+                  points of failure.
+
+B. HORIZONTAL SCALING (more machines)
+   Example: 1 Spring Boot server -> 3 Spring Boot servers behind a load
+   balancer.
+   Advantages: can increase capacity, supports redundancy, can improve
+               availability, allows gradual expansion.
+   Challenges: load balancing, shared session management, distributed
+               coordination, database bottlenecks, network communication,
+               operational complexity.
+
+REMEMBER:
+ Vertical scaling   = Bigger machine.
+ Horizontal scaling = More machines.
+
+INTERVIEW QUESTION: Which is better?
+"It depends on the workload. Vertical scaling is often simpler initially,
+while horizontal scaling can provide greater aggregate capacity and
+redundancy. However, horizontal scaling introduces distributed-system
+complexity and requires appropriate application architecture."
+
+
+------------------------------------------------------------------------------
+8. Load Balancer
+------------------------------------------------------------------------------
+
+3,000 requests/second, three application servers. The load balancer
+distributes requests among available servers.
+
+ Server 1: ~1,000 RPS | Server 2: ~1,000 RPS | Server 3: ~1,000 RPS
+ (Actual distribution depends on the algorithm, capacity, request
+ characteristics.)
+
+COMMON ALGORITHMS:
+ 1. Round Robin         - requests distributed sequentially.
+ 2. Least Connections   - new connections go to servers with fewer active ones.
+ 3. Weighted Round Robin- servers receive traffic according to configured weights.
+ 4. Hash-Based Routing  - a request attribute (e.g., client ID) determines routing.
+
+VisionEDGE Mini example: as it grows to thousands of players, multiple backend
+instances might handle player heartbeats, configuration requests, user API
+requests and status updates. Nginx or another load balancer can distribute
+traffic, but shared application state must be handled correctly.
+
+
+------------------------------------------------------------------------------
+9. Single Point of Failure (SPOF)
+------------------------------------------------------------------------------
+
+A SPOF is a component whose failure can make the entire system or a critical
+function unavailable.
+
+Examples: one application server, one database server, one storage server.
+
+HOW TO REDUCE SPOFs:
+ - Multiple application instances
+ - Database replication and failover
+ - Redundant network infrastructure
+ - Load balancer redundancy
+ - Backups and recovery procedures
+ - Health checks
+ - Monitoring and alerting
+
+REPLICATION IS NOT A BACKUP.
+Replication copies changes between database instances. Backups provide
+recovery points that protect against accidental deletion, corruption, or
+other failures that are replicated across instances.
+
+
+------------------------------------------------------------------------------
+10. Availability
+------------------------------------------------------------------------------
+
+Availability = proportion of time a system is operational and accessible.
+
+   Availability = Uptime / (Uptime + Downtime) x 100
+
+ Availability | Downtime per year (365 days)
+ -------------+-----------------------------
+ 99%          | 3.65 days
+ 99.9%        | 8.76 hours
+ 99.99%       | 52.56 minutes
+ 99.999%      | 5.26 minutes
+
+(Mathematical equivalents, not guarantees of actual service availability.)
+
+Define what counts as "unavailable". For a digital signage platform:
+ - Is it unavailable if users cannot log in?
+ - What if existing players continue playback?
+ - What if scheduling fails but playback works?
+Different functions may require different availability targets.
+
+
+------------------------------------------------------------------------------
+11. Bottleneck
+------------------------------------------------------------------------------
+
+A bottleneck is a component that limits overall system performance or
+capacity.
+
+Example: three backend servers, each handling 1,000 RPS (3,000 RPS combined),
+but one PostgreSQL database that supports only ~1,500 RPS of that workload.
+The database is the bottleneck. Adding more backend servers will not
+necessarily help.
+
+Possible fixes: better indexes, query optimization, connection pooling,
+caching, read replicas, data partitioning, more database resources.
+
+Interview tip: always identify the actual bottleneck before proposing a
+scaling solution.
+
+
+------------------------------------------------------------------------------
+12. How to Approach a System Design Interview
+------------------------------------------------------------------------------
+
+Example: "Design a URL shortener like Bitly."
+
+Weak approach: immediately say "I'll use microservices, Kafka, Redis, MongoDB
+and Kubernetes." (Not justified.)
+
+Better approach, six steps:
+
+STEP 1: CLARIFY REQUIREMENTS
+  - Should users create short URLs? Should links expire?
+  - Do we need analytics? How many users? What traffic?
+
+STEP 2: ESTIMATE SCALE (hypothetical assumptions)
+  - 1 million new URLs per day
+  - 100 million redirects per day
+  Average writes   : 1,000,000 / 86,400   ~ 11.6 writes/second
+  Average redirects: 100,000,000 / 86,400 ~ 1,157 reads/second
+  Peak traffic could be several times higher.
+
+STEP 3: DESIGN APIs
+    POST /api/urls
+    GET  /{shortCode}
+
+STEP 4: DESIGN DATA STORAGE
+  Field         | Purpose
+  --------------+------------------------
+  id            | Unique identifier
+  short_code    | Unique short URL code
+  original_url  | Destination
+  created_at    | Creation time
+  expires_at    | Optional expiration
+
+STEP 5: DESIGN THE ARCHITECTURE
+  API server + PostgreSQL + Redis cache for popular redirects + load balancer
+  when multiple application instances are needed.
+
+STEP 6: DISCUSS TRADE-OFFS AND FAILURES
+  - How are unique short codes generated?
+  - What happens when Redis is unavailable?
+  - How do we prevent duplicate codes?
+  - What happens when the database fails?
+  - How do we handle malicious URLs?
+  - How do we scale redirect traffic?
+
+
+==============================================================================
+LESSON 1: KNOWLEDGE CHECK (QUESTIONS ASKED)
+==============================================================================
+
+Q1. An application must: (1) allow users to upload videos, (2) respond to 95%
+    of API requests within 200 ms, (3) allow users to create playlists,
+    (4) maintain 99.99% availability. Which are functional and which are
+    non-functional?
+
+Q2. A Spring Boot server with 4 cores / 8 GB RAM is upgraded to 16 cores /
+    64 GB RAM. Vertical or horizontal scaling?
+
+Q3. An API handles 2,000 requests per second; each request takes 150 ms.
+    Identify latency and throughput.
+
+Q4. Architecture: three Spring Boot servers, one PostgreSQL server, one load
+    balancer. Identify single points of failure and how to address them.
+
+Q5. VisionEDGE Mini manages 50,000 BrightSign players, 5,000 users, 1,000
+    concurrent dashboard users, heartbeat every 30 seconds, scheduled media
+    playback. Monolith or microservices? Explain in 3-5 sentences.
+
+
+==============================================================================
+MY ANSWERS AND REVIEW (Score: 3.5 / 5 = 70%)
+==============================================================================
+
+Q1. MY ANSWER: I reversed functional and non-functional requirements.   [WRONG]
+
+    CORRECT CLASSIFICATION:
+     - Upload videos                 -> Functional
+     - 95% of requests within 200 ms -> Non-functional (performance)
+     - Create playlists              -> Functional
+     - 99.99% availability           -> Non-functional (availability)
+
+    Remember: Functional = WHAT. Non-functional = HOW WELL.
+
+Q2. MY ANSWER: Vertical scaling.                                       [CORRECT]
+    Follow-up: deploying the same app on three additional servers is
+    HORIZONTAL scaling.
+
+Q3. MY ANSWER: Latency = 150 ms per request; Throughput = 2,000 RPS.   [CORRECT]
+
+Q4. MY ANSWER: PostgreSQL is the SPOF; fix with failover, backup,
+    replication, monitoring and alerting.                   [PARTIALLY CORRECT]
+
+    I missed the LOAD BALANCER. If there is only one load balancer and it
+    fails, traffic cannot reach any application server.
+
+    Improvements:
+     Component           | Improvement
+     --------------------+-------------------------------------------------
+     PostgreSQL          | Primary/standby replication + automated failover
+     Load balancer       | Redundant load balancers or managed HA service
+     Application servers | Multiple instances with health checks
+     Data protection     | Automated backups and tested recovery
+     Monitoring          | Metrics, logs, alerts
+
+    Important: replication does NOT automatically provide failover. You need a
+    mechanism to detect failure, promote a suitable replica, and redirect
+    database connections. For PostgreSQL, tools such as Patroni can help
+    coordinate automated failover.
+
+Q5. MY ANSWER: Monolith, because components depend on each other and every
+    player request needs authentication and authorization; improve with
+    scalability, indexing and query optimization.                  [CORRECT]
+
+    Reasoning needed improvement: "components depend on each other" is not
+    the strongest justification (microservices also have dependencies, and a
+    monolith can have well-separated modules). The stronger argument: a
+    MODULAR MONOLITH reduces operational complexity while preserving clear
+    boundaries.
+
+    IMPROVED INTERVIEW ANSWER:
+    "I would initially choose a modular monolithic architecture because it
+    simplifies development, deployment, and maintenance while keeping related
+    functionality within one application. I would separate authentication,
+    player management, scheduling, and media management into well-defined
+    modules. To support 50,000 players, I would optimize database queries,
+    introduce appropriate indexes, and consider horizontal scaling of
+    stateless application instances. I would also evaluate heartbeat traffic
+    and use asynchronous processing where necessary. If individual modules
+    develop significantly different scaling or deployment requirements, I
+    would consider extracting them into microservices."
+
+
+------------------------------------------------------------------------------
+WORKED CALCULATION: HEARTBEAT LOAD
+------------------------------------------------------------------------------
+
+50,000 players, one heartbeat every 30 seconds:
+
+    RPS = 50,000 / 30 ~ 1,667 requests per second
+
+This is before dashboard API requests, authentication, player configuration
+requests, scheduling operations and media downloads.
+
+If every heartbeat causes a database write, PostgreSQL may need to handle
+~1,667 writes/second. That does not automatically mean it will struggle;
+actual performance depends on schema design, indexes, hardware, transaction
+behavior and workload.
+
+What to consider:
+ 1. Avoid unnecessary database writes.
+ 2. Batch or asynchronously process suitable telemetry.
+ 3. Use connection pooling.
+ 4. Monitor database write latency.
+ 5. Consider a cache for frequently accessed transient player status.
+ 6. Test peak traffic, not just average traffic.
+
+Interview lesson: always calculate the expected workload before selecting an
+architecture.
+
+
+==============================================================================
+QUICK REVISION QUESTIONS (PENDING - TO ANSWER)
+==============================================================================
+
+Q1. An application must support 1 million concurrent users. Is this a
+    functional or non-functional requirement?
+
+Q2. An application has five backend servers but only one load balancer. Is the
+    load balancer a potential single point of failure? Why?
+
+Q3. A system has 120,000 IoT devices, each sending one heartbeat every 60
+    seconds. Calculate the average heartbeat requests per second.
+
+My answers:
+Q1.
+Q2.
+Q3.
+
+
+==============================================================================
+NEXT: LESSON 2 - HOW THE INTERNET WORKS
+==============================================================================
+
+ 1. What happens when you enter a URL in your browser?
+ 2. DNS and IP addresses
+ 3. TCP vs UDP
+ 4. HTTP vs HTTPS
+ 5. HTTP/1.1 vs HTTP/2 vs HTTP/3
+ 6. REST APIs
+ 7. Reverse proxies
+ 8. Nginx
+ 9. WebSockets
+10. Real-time communication
+
+Request lifecycle:
+Browser -> DNS -> TCP/TLS -> HTTP -> Nginx -> Spring Boot -> PostgreSQL ->
+Response
+
+==============================================================================
+END OF NOTES
+==============================================================================
